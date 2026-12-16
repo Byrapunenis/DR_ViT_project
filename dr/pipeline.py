@@ -23,7 +23,8 @@ CACHE_VARIANTS = [(384, True), (384, False), (224, True)]  # EffNet/ResNet/basel
 
 
 def sh(module: str, *args: str, overrides: list[str]) -> None:
-    cmd = [sys.executable, "-m", module, *args] + (["--set", *overrides] if overrides else [])
+    # -u: unbuffered output, so the log shows each step's progress live
+    cmd = [sys.executable, "-u", "-m", module, *args] + (["--set", *overrides] if overrides else [])
     print(">>", " ".join(shlex.quote(c) for c in cmd), flush=True)
     subprocess.run(cmd, check=True)
 

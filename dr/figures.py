@@ -43,8 +43,9 @@ def roc_figure(runs: Path, set_name: str, out: Path) -> None:
             aucs.append(load_json(d / "metrics.json")[set_name]["auc_referable"])
         if not tprs:
             continue
-        mu, sd = np.mean(tprs, 0), np.std(tprs, 0)
-        line, = ax.plot(grid, mu, label=f"{model} (AUC {np.mean(aucs):.3f} ± {np.std(aucs):.3f})")
+        ddof = 1 if len(tprs) > 1 else 0  # sample std, same as the results tables
+        mu, sd = np.mean(tprs, 0), np.std(tprs, 0, ddof=ddof)
+        line, = ax.plot(grid, mu, label=f"{model} (AUC {np.mean(aucs):.3f} ± {np.std(aucs, ddof=ddof):.3f})")
         ax.fill_between(grid, mu - sd, mu + sd, color=line.get_color(), alpha=0.15)
     base = runs / "baselines"
     for f in sorted(base.glob(f"*_roc_{set_name}.csv")):

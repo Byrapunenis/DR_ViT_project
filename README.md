@@ -68,7 +68,7 @@ With union-find, a loose pHash threshold chains *different* images together thro
 - ViT head LR = backbone LR (the proposal gives a single LR).
 - No weight decay on biases/norm layers.
 - Augmentation magnitudes: rotation ±180°, scale 0.9–1.1, brightness/contrast ±0.2, flips H+V.
-- Classical baselines: hyper-parameters (C, k) chosen by val QWK; linear SVM probabilities by Platt scaling (for the AUC).
+- Classical baselines: hyper-parameters (C, k) chosen by val QWK; linear SVM = `LinearSVC` (liblinear; libsvm did not converge in 30+ min) with Platt-scaled probabilities via 5-fold `CalibratedClassifierCV` (for the AUC).
 - Softmax ablation: AUC score = P(grade ≥ 2); Grad-CAM target = predicted-class logit.
 - Grad-CAM layer: EfficientNet `bn2` (1536-ch output of conv_head), ResNet `layer4`.
 - DeiT-S is run only if ViT-B/16 overfits substantially (judge from `history.csv`).

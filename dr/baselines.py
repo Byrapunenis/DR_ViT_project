@@ -7,6 +7,7 @@ Hyper-parameters are chosen by APTOS validation QWK; evaluation uses the shared 
 from __future__ import annotations
 
 import argparse
+import time
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +19,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.svm import LinearSVC
 
 from .config import load_config
 from .data import load_split_frames, make_dataset, make_loader
@@ -42,7 +44,11 @@ def candidates(bcfg: dict, seed: int):
     for c in bcfg["logreg_C"]:
         yield "logreg", {"C": c}, LogisticRegression(C=c, max_iter=5000)
     for c in bcfg["svm_C"]:
-        yield "linear_svm", {"C": c}, SVC(kernel="linear", C=c, probability=True, random_state=seed)
+        # Linear SVM via liblinear (LinearSVC): same model family as SVC(kernel="linear") but solves in
+        # seconds; libsvm took 30+ min without converging at C=0.1 on these overlapping classes.
+        # Probabilities (for the referable AUC) by Platt scaling with 5-fold CV, as SVC(probability=True) does.
+        svm = LinearSVC(C=c, max_iter=20000, random_state=seed)
+        yield "linear_svm", {"C": c}, CalibratedClassifierCV(svm, method="sigmoid", cv=5)
     for k in bcfg["knn_k"]:
         yield "knn", {"k": k}, KNeighborsClassifier(n_neighbors=k)
 
@@ -78,10 +84,12 @@ def main():
     rows = []
     for family, params, clf in candidates(bcfg, seed):
         pipe = make_pipeline(StandardScaler(), PCA(n_components=bcfg["pca_dim"], random_state=seed), clf)
+        print(f"[{time.strftime('%H:%M:%S')}] fitting {family} {params} ...", flush=True)
+        t0 = time.time()
         pipe.fit(feats["aptos_train"], labels["aptos_train"])
         v = qwk(labels["aptos_val"], pipe.predict(feats["aptos_val"]))
-        rows.append({"family": family, **params, "val_qwk": v})
-        print(f"{family} {params}: val QWK {v:.4f}")
+        rows.append({"family": family, **params, "val_qwk": v, "fit_seconds": time.time() - t0})
+        print(f"\n[{time.strftime('%H:%M:%S')}] {family} {params}: val QWK {v:.4f} ({time.time() - t0:.0f}s)", flush=True)
         if family not in best or v > best[family][0]:
             best[family] = (v, params, pipe)
     pd.DataFrame(rows).to_csv(out / "hparam_search.csv", index=False)
