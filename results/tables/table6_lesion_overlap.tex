@@ -1,0 +1,17 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Heatmap--lesion overlap on the 81 IDRiD segmentation images (lesions = union of MA, HE, EX, SE masks). Per-image means, then mean $\pm$ sample SD across three seeds. Lesions cover 4.4\% of the retina (the chance share of a uniform map); enrichment is mass on lesions divided by chance (1 = no better than uniform); patch AUC uses 16-px patches (0.5 = chance).}
+\label{tab:lesion}
+\begin{tabular}{llccccc}
+\toprule
+Model & Map & Top-5\% share in lesions & Mass on lesions & Enrichment & Patch AUC & Pointing hit \\
+\midrule
+ViT-B/16 & attention rollout & 0.086 $\pm$ 0.012 & 0.055 $\pm$ 0.003 & 1.199 $\pm$ 0.079 & 0.494 $\pm$ 0.020 & 0.226 $\pm$ 0.007 \\
+EfficientNet-B3 & Grad-CAM & 0.141 $\pm$ 0.010 & 0.080 $\pm$ 0.002 & 2.156 $\pm$ 0.084 & 0.723 $\pm$ 0.006 & 0.148 $\pm$ 0.037 \\
+EfficientNet-B3 no Graham & Grad-CAM & 0.139 $\pm$ 0.015 & 0.074 $\pm$ 0.006 & 2.063 $\pm$ 0.138 & 0.732 $\pm$ 0.012 & 0.148 $\pm$ 0.033 \\
+EfficientNet-B3 softmax & Grad-CAM & 0.112 $\pm$ 0.011 & 0.069 $\pm$ 0.004 & 1.633 $\pm$ 0.090 & 0.623 $\pm$ 0.009 & 0.119 $\pm$ 0.007 \\
+ResNet-50 & Grad-CAM & 0.122 $\pm$ 0.004 & 0.067 $\pm$ 0.002 & 1.809 $\pm$ 0.084 & 0.746 $\pm$ 0.003 & 0.132 $\pm$ 0.007 \\
+\bottomrule
+\end{tabular}
+\end{table*}

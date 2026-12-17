@@ -95,6 +95,58 @@ def history_figure(model: str, dirs: list[Path], out: Path) -> None:
     plt.close(fig)
 
 
+def heatmap_figure(cfg: dict, runs: Path, out: Path, models=("effnet_b3", "vit_b16"), seed: int = 0) -> None:
+    """Figure 3: IDRiD lesion-mask images (rows) x [photo + expert lesion outlines, Grad-CAM, rollout].
+    Rows are chosen by lesion load (25th/50th/75th/90th percentile of lesion area), not by how good
+    the maps look. Uses the overlays written by dr.explain for the given seed."""
+    import cv2
+
+    from .preprocess import preprocess_image, read_rgb
+
+    dirs = [runs / m / f"seed{seed}" / "explain" for m in models]
+    if not all((d / "lesion_overlap.csv").exists() for d in dirs):
+        return
+    lo = pd.read_csv(dirs[0] / "lesion_overlap.csv").sort_values("chance_share").reset_index(drop=True)
+    picks = [lo.iloc[int(q * (len(lo) - 1))] for q in (0.25, 0.5, 0.75, 0.9)]
+    seg = pd.read_csv(Path(cfg["paths"]["index_dir"]) / "idrid_seg.csv", dtype=str, keep_default_na=False).set_index("image_id")
+    grid = cfg["explain"]["eval_size"]
+    names = {"effnet_b3": "EfficientNet-B3 Grad-CAM", "vit_b16": "ViT-B/16 attention rollout",
+             "resnet50": "ResNet-50 Grad-CAM"}
+    panel_dir = out / "figure3_panels"
+    panel_dir.mkdir(parents=True, exist_ok=True)
+    fig, axes = plt.subplots(len(picks), 1 + len(models), figsize=(3.0 * (1 + len(models)), 3.0 * len(picks)))
+    for r, row in enumerate(picks):
+        iid = row.image_id
+        raw = read_rgb(seg.loc[iid, "path"])
+        _, params = preprocess_image(raw, grid, False, cfg["preprocess"])
+        photo = params.apply(raw, grid)
+        union = np.zeros((grid, grid), np.uint8)
+        for code in cfg["explain"]["lesion_types"]:
+            mp = seg.loc[iid, f"mask_{code}"]
+            if mp:
+                m = cv2.imread(mp, cv2.IMREAD_GRAYSCALE)
+                union |= (params.apply((m > 0).astype(np.float32), grid, cv2.INTER_AREA) > 0).astype(np.uint8)
+        outlined = photo.copy()
+        contours, _ = cv2.findContours(union, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(outlined, contours, -1, (0, 255, 0), 1)
+        cv2.imwrite(str(panel_dir / f"{iid}_lesions.png"), cv2.cvtColor(outlined, cv2.COLOR_RGB2BGR))
+        tiles = [(outlined, f"{iid}: expert lesions\n(lesion area {row.chance_share:.1%} of retina)")]
+        for m, d in zip(models, dirs):
+            ov = cv2.cvtColor(cv2.imread(str(d / "lesions" / f"{iid}.png")), cv2.COLOR_BGR2RGB)
+            cv2.imwrite(str(panel_dir / f"{iid}_{m}.png"), cv2.cvtColor(ov, cv2.COLOR_RGB2BGR))
+            stats = pd.read_csv(d / "lesion_overlap.csv").set_index("image_id").loc[iid]
+            tiles.append((ov, f"{names.get(m, m)}\ntop-5% on lesions {stats.top_share_in_lesion:.0%}, "
+                              f"patch AUC {stats.patch_auc:.2f}"))
+        for c, (img, title) in enumerate(tiles):
+            ax = axes[r, c]
+            ax.imshow(img)
+            ax.set_title(title, fontsize=7)
+            ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(out / "figure3_heatmaps.png", dpi=200)
+    plt.close(fig)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="base", help="experiment name from dr/config.py")
@@ -109,6 +161,7 @@ def main():
     for model, dirs in model_runs(runs).items():
         confusion_figure(runs, model, dirs, out)
         history_figure(model, dirs, out)
+    heatmap_figure(cfg, runs, out)
     print(f"figures written to {out}")
 
 

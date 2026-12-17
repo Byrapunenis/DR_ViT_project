@@ -2,6 +2,71 @@
 
 One shared codebase for both proposals: train on APTOS 2019, then test on IDRiD with **no retraining and no threshold tuning on IDRiD**.
 
+**Authors:** Saketh Byrapuneni (sabyrap@iu.edu) and Mathew Maplet (mmaplet@iu.edu), Indiana University Bloomington.
+
+## Who did what
+
+**Saketh Byrapuneni**: everything in his proposal, *Can Vision Transformers Grade Diabetic Retinopathy Across Datasets?*
+- ViT-B/16 (ImageNet-21k, 224 px) fine-tuning, with DeiT-S as the planned fallback
+- attention-rollout maps and their lesion-overlap analysis
+- the ViT vs EfficientNet-B3 comparison
+
+**Mathew Maplet**: everything in his proposal, *Evaluating the Cross-Dataset Robustness of CNNs for Diabetic Retinopathy Grading*
+- EfficientNet-B3 (ImageNet-1k, 384 px) fine-tuning
+- the ResNet-50 comparison
+- the ablations (without Graham normalisation; softmax head instead of the ordinal output)
+- Grad-CAM maps and their lesion-overlap analysis
+
+**Shared work**
+- preprocessing (retina crop, Graham normalisation) and the duplicate-aware APTOS split
+- reconciling the two proposals into one protocol (Section 1) and the evaluation metrics
+- the classical baselines (frozen ResNet-50 features + logistic regression / linear SVM / kNN)
+- IDRiD out-of-domain testing, paired comparisons, figures, this repository and its pipeline
+- running the experiments (15 fine-tuned runs + baselines)
+
+The code was written with the help of Claude Code, an AI coding assistant; commits it contributed to are marked `Co-Authored-By: Claude`.
+
+## Results at a glance (mean ± std over 3 seeds; full tables in `results/`)
+
+| Model | APTOS test QWK | IDRiD QWK | Gap | IDRiD referable AUC |
+|---|---|---|---|---|
+| EfficientNet-B3 | 0.895 ± 0.007 | 0.746 ± 0.015 | 0.149 | 0.947 |
+| ResNet-50 | 0.920 ± 0.004 | 0.749 ± 0.008 | 0.172 | 0.954 |
+| ViT-B/16 | 0.909 ± 0.013 | 0.718 ± 0.013 | 0.192 | 0.940 |
+| EfficientNet-B3, no Graham | 0.910 ± 0.006 | 0.744 ± 0.024 | 0.166 | 0.954 |
+| EfficientNet-B3, softmax head | 0.884 ± 0.008 | 0.672 ± 0.056 | 0.212 | 0.919 |
+| Best classical baseline (logistic regression) | 0.854 | 0.653 | 0.200 | 0.914 |
+
+## What each file does
+
+| Path | What it does |
+|---|---|
+| `dr/config.py` | **All settings.** `BASE` = the shared protocol (paths, split, training budget, metrics, explainability); `EXPERIMENTS` = per-model differences (`effnet_b3`, `resnet50`, `effnet_b3_no_graham`, `effnet_b3_softmax`, `vit_b16`, `deit_s`, `baselines`). |
+| `dr/pipeline.py` | **One entry point**: `prepare`, `run`, `baselines`, `report`, `everything`, or `slurm` (IU cluster). |
+| `dr/data_index.py` | Finds the APTOS and IDRiD images and labels and writes index CSVs (IDRiD IDs prefixed `train/` or `test/`, because both official sets reuse file names). |
+| `dr/preprocess.py` | Crops the circular retina, pads it to a square, resizes, applies Graham normalisation, and caches the three image versions (384 Graham, 384 raw, 224 Graham). |
+| `dr/splits.py` | Perceptual-hash near-duplicate grouping (union-find) and the stratified, group-aware 70/15/15 split → `splits/aptos_splits.csv`. |
+| `dr/data.py` | PyTorch dataset, augmentation (rotation, flips, scaling, brightness/contrast; RandAugment for the ViT), the inverse-√-frequency sampler, data loaders. |
+| `dr/models.py` | Builds each model with timm, replaces the head (1 regression output or 5 softmax logits), sets learning-rate and weight-decay groups, defines the loss. |
+| `dr/train.py` | Fine-tunes one model for one seed: AdamW, warmup + cosine decay, gradient clipping, mixed precision, early stopping on validation QWK; saves the best checkpoint and its thresholds. |
+| `dr/thresholds.py` | Turns the continuous score into grades 0–4 with four cut-points tuned for validation QWK (APTOS validation only). |
+| `dr/engine.py` | Shared inference helpers: prediction, score → grade, referable-DR score, loading a saved run. |
+| `dr/evaluate.py` | Tests a trained run on APTOS test, all 516 IDRiD images and the official 103-image IDRiD test set; writes metrics, predictions, ROC curves and the generalisation gap. |
+| `dr/metrics.py` | QWK, accuracy, per-class recall, confusion matrix, referable-DR AUC and ROC, bootstrap 95% confidence intervals. |
+| `dr/explain.py` | Grad-CAM (CNNs) and attention rollout (ViTs), the lesion-overlap metrics on the 81 IDRiD lesion-mask images, and heat-map overlays for the worst-graded IDRiD images. |
+| `dr/baselines.py` | Classical baselines: frozen ResNet-50 features → PCA(128) → logistic regression / linear SVM / kNN. |
+| `dr/aggregate.py` | Combines every run into `results/summary.md`, `summary.csv` and `per_run.csv` (mean ± std over seeds). |
+| `dr/compare.py` | Paired same-seed model comparisons with paired-bootstrap confidence intervals. |
+| `dr/figures.py` | ROC curves, confusion matrices, training curves and the Figure 3 heatmap panel → `results/figures/`. |
+| `dr/tables.py` | Paper tables (LaTeX + CSV) → `results/tables/`: main comparison, grade counts, official test, lesion overlap, bootstrap CIs, per-grade recall. Run `python -m dr.tables`. |
+| `dr/hardware.py` | GPU/CPU settings measured on the RTX 4070 (fp16, cuDNN autotuning off, loader worker counts). |
+| `dr/utils.py` | Small helpers: seeding, JSON saving, safe file names. |
+| `tests/` | Unit tests for the protocol: QWK against scikit-learn, thresholds, split integrity, preprocessing, config, lesion metrics (`python -m pytest -q`). |
+| `splits/aptos_splits.csv` | **The one split both projects use** (image ID, grade, duplicate group, pHash, subset). |
+| `results/` | Final tables and figures used in both papers. |
+| `runs/` *(not in git)* | Per-run checkpoints, predictions, metrics and heat maps. |
+
+
 ## 1. Unified protocol: identical for every model
 
 | Item | Shared setting | Where |
@@ -62,7 +127,7 @@ With union-find, a loose pHash threshold chains *different* images together thro
 
 ≤ 1 keeps the true duplicates and stops the chaining. (An earlier pipeline used ≤ 6 and *removed* duplicates, which dropped ~1,100 APTOS images.)
 
-### Defaults I picked where neither proposal specifies (change in `dr/config.py`)
+### Defaults chosen where neither proposal specifies (change in `dr/config.py`)
 
 - Grade thresholds: coordinate-ascent search (step 0.01) starting from [0.5, 1.5, 2.5, 3.5]; re-tuned on validation each epoch; the thresholds from the best epoch are saved with the checkpoint.
 - ViT head LR = backbone LR (the proposal gives a single LR).

@@ -1,0 +1,6 @@
+Model,Map,Top-5% share in lesions,Mass on lesions,Enrichment,Patch AUC,Pointing hit
+ViT-B/16,attention rollout,0.0856 ± 0.0117,0.0554 ± 0.0028,1.1994 ± 0.0795,0.4937 ± 0.0205,0.2263 ± 0.0071
+EfficientNet-B3,Grad-CAM,0.1413 ± 0.0103,0.0797 ± 0.0018,2.1558 ± 0.0841,0.7232 ± 0.0055,0.1481 ± 0.0370
+EfficientNet-B3 no Graham,Grad-CAM,0.1394 ± 0.0154,0.0741 ± 0.0064,2.0628 ± 0.1376,0.7318 ± 0.0122,0.1481 ± 0.0327
+EfficientNet-B3 softmax,Grad-CAM,0.1124 ± 0.0111,0.0689 ± 0.0036,1.6326 ± 0.0896,0.6233 ± 0.0094,0.1193 ± 0.0071
+ResNet-50,Grad-CAM,0.1221 ± 0.0038,0.0674 ± 0.0020,1.8085 ± 0.0842,0.7460 ± 0.0035,0.1317 ± 0.0071

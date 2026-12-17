@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Official IDRiD test subset ($n=103$), mean $\pm$ sample SD across three seeds. AUC is for referable DR (grade $\ge 2$).}
+\label{tab:official}
+\begin{tabular}{lccc}
+\toprule
+Model & QWK & Accuracy & AUC \\
+\midrule
+ViT-B/16 & 0.5966 $\pm$ 0.0588 & 0.3981 $\pm$ 0.0168 & 0.8921 $\pm$ 0.0253 \\
+EfficientNet-B3 & 0.6255 $\pm$ 0.0269 & 0.4337 $\pm$ 0.0297 & 0.8841 $\pm$ 0.0163 \\
+EfficientNet-B3 no Graham & 0.6139 $\pm$ 0.0631 & 0.4175 $\pm$ 0.1027 & 0.9024 $\pm$ 0.0102 \\
+EfficientNet-B3 softmax & 0.5251 $\pm$ 0.0736 & 0.3528 $\pm$ 0.0632 & 0.8459 $\pm$ 0.0264 \\
+ResNet-50 & 0.6364 $\pm$ 0.0090 & 0.4239 $\pm$ 0.0459 & 0.8821 $\pm$ 0.0122 \\
+\midrule
+Baseline: logistic regression & 0.5859 & 0.4563 & 0.9042 \\
+Baseline: linear SVM & 0.5456 & 0.4466 & 0.9006 \\
+Baseline: $k$NN & 0.3455 & 0.3301 & 0.8345 \\
+\bottomrule
+\end{tabular}
+\end{table}
